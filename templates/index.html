@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PhishGuard AI — Phishing URL Detector</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #030912;
+  --bg2: #070f1c;
+  --bg3: #0c1828;
+  --card: rgba(10, 22, 40, 0.85);
+  --border: rgba(0, 200, 255, 0.12);
+  --border-glow: rgba(0, 200, 255, 0.4);
+  --cyan: #00c8ff;
+  --cyan2: #00e5ff;
+  --red: #ff3b5c;
+  --red2: #ff6b6b;
+  --green: #00ffaa;
+  --green2: #39ffc3;
+  --yellow: #ffd166;
+  --text: #e8f4ff;
+  --text2: #7da8cc;
+  --text3: #3a6a8a;
+  --mono: 'Space Mono', monospace;
+  --display: 'Syne', sans-serif;
+  --body: 'DM Sans', sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--body);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Animated background grid */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0,200,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,200,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+body::after {
+  content: '';
+  position: fixed;
+  top: -200px; left: -200px;
+  width: 600px; height: 600px;
+  background: radial-gradient(circle, rgba(0,200,255,0.06) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+  animation: pulse 8s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.2); opacity: 0.7; }
+}
+
+/* Scanline effect */
+.scanline {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  animation: scan 6s linear infinite;
+  pointer-events: none;
+  z-index: 999;
+  opacity: 0.4;
+}
+
+@keyframes scan {
+  0% { top: 0; }
+  100% { top: 100vh; }
+}
+
+/* Header */
+header {
+  position: relative;
+  z-index: 10;
+  padding: 24px 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(20px);
+  background: rgba(3, 9, 18, 0.7);
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo-icon {
+  width: 42px; height: 42px;
+  background: linear-gradient(135deg, var(--cyan), #0050ff);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 0 20px rgba(0,200,255,0.4);
+}
+
+.logo-text {
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+.logo-text span { color: var(--cyan); }
+
+.header-badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--cyan);
+  border: 1px solid var(--border-glow);
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: rgba(0,200,255,0.05);
+  letter-spacing: 1px;
+}
+
+/* Navigation tabs */
+.nav-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.nav-tab {
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 6px 16px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--text2);
+  background: none;
+  transition: all 0.2s;
+  letter-spacing: 0.5px;
+}
+
+.nav-tab:hover { color: var(--cyan); border-color: var(--border); }
+.nav-tab.active { color: var(--cyan); border-color: var(--border-glow); background: rgba(0,200,255,0.07); }
+
+/* Main Layout */
+main {
+  position: relative;
+  z-index: 1;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 40px 40px 60px;
+}
+
+/* Tab panels */
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* Hero section */
+.hero {
+  text-align: center;
+  padding: 60px 0 40px;
+  position: relative;
+}
+
+.hero-eyebrow {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 3px;
+  color: var(--cyan);
+  text-transform: uppercase;
+  margin-bottom: 20px;
+  opacity: 0.8;
+}
+
+.hero h1 {
+  font-family: var(--display);
+  font-size: clamp(36px, 5vw, 64px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -2px;
+  margin-bottom: 16px;
+}
+
+.hero h1 .highlight {
+  background: linear-gradient(135deg, var(--cyan), var(--cyan2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.hero p {
+  font-size: 17px;
+  color: var(--text2);
+  max-width: 540px;
+  margin: 0 auto 40px;
+  line-height: 1.6;
+}
+
+/* Stats bar */
+.stats-bar {
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  margin: 0 auto 60px;
+  max-width: 700px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--card);
+  backdrop-filter: blur(20px);
+}
+
+.stat-item {
+  flex: 1;
+  padding: 20px 24px;
+  text-align: center;
+  border-right: 1px solid var(--border);
+  transition: background 0.2s;
+}
+
+.stat-item:last-child { border-right: none; }
+.stat-item:hover { background: rgba(0,200,255,0.04); }
+
+.stat-val {
+  font-family: var(--display);
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--cyan);
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.stat-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* Predictor card */
+.predictor-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 24px 80px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.04);
+}
+
+.card-header {
+  padding: 20px 28px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(0, 200, 255, 0.03);
+}
+
+.card-title {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--cyan);
+  letter-spacing: 1px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); animation: blink 2s infinite; box-shadow: 0 0 8px var(--cyan); }
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+.card-body { padding: 28px; }
+
+/* Feature grid */
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.feature-item {
+  background: rgba(0, 200, 255, 0.03);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  transition: all 0.2s;
+  cursor: pointer;
+}
+
+.feature-item:hover {
+  border-color: rgba(0,200,255,0.25);
+  background: rgba(0, 200, 255, 0.06);
+}
+
+.feature-label {
+  font-size: 12px;
+  color: var(--text2);
+  margin-bottom: 10px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.feature-options {
+  display: flex;
+  gap: 6px;
+}
+
+.opt-btn {
+  flex: 1;
+  padding: 5px 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: none;
+  font-family: var(--mono);
+  font-size: 11px;
+  cursor: pointer;
+  color: var(--text3);
+  transition: all 0.15s;
+}
+
+.opt-btn:hover { border-color: var(--text3); color: var(--text2); }
+.opt-btn.selected-phish { background: rgba(255,59,92,0.15); border-color: var(--red); color: var(--red2); }
+.opt-btn.selected-legit { background: rgba(0,255,170,0.1); border-color: var(--green); color: var(--green2); }
+.opt-btn.selected-mid { background: rgba(255,209,102,0.1); border-color: var(--yellow); color: var(--yellow); }
+
+/* Predict button */
+.predict-btn {
+  width: 100%;
+  padding: 18px;
+  background: linear-gradient(135deg, var(--cyan), #0070ff);
+  border: none;
+  border-radius: 10px;
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 700;
+  color: #000;
+  cursor: pointer;
+  letter-spacing: 0.5px;
+  transition: all 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+
+.predict-btn::before {
+  content: '';
+  position: absolute;
+  top: 0; left: -100%;
+  width: 100%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+  transition: left 0.4s;
+}
+
+.predict-btn:hover::before { left: 100%; }
+.predict-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 30px rgba(0,200,255,0.4); }
+.predict-btn:active { transform: translateY(0); }
+
+/* Result panel */
+.result-panel {
+  margin-top: 28px;
+  display: none;
+}
+
+.result-panel.visible { display: block; animation: slideUp 0.4s ease; }
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.result-main {
+  border-radius: 12px;
+  padding: 28px;
+  border: 2px solid;
+  margin-bottom: 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+.result-main::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.05;
+  pointer-events: none;
+}
+
+.result-main.phishing {
+  border-color: var(--red);
+  background: rgba(255, 59, 92, 0.06);
+}
+
+.result-main.phishing::before {
+  background: radial-gradient(ellipse at top right, var(--red), transparent);
+}
+
+.result-main.legitimate {
+  border-color: var(--green);
+  background: rgba(0, 255, 170, 0.05);
+}
+
+.result-main.legitimate::before {
+  background: radial-gradient(ellipse at top right, var(--green), transparent);
+}
+
+.result-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.result-icon { font-size: 40px; }
+
+.result-verdict {
+  font-family: var(--display);
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.result-main.phishing .result-verdict { color: var(--red2); }
+.result-main.legitimate .result-verdict { color: var(--green); }
+
+.result-confidence {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--text2);
+  margin-top: 4px;
+}
+
+/* Probability gauge */
+.gauge-container {
+  margin-top: 16px;
+}
+
+.gauge-label {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+
+.gauge-track {
+  height: 6px;
+  background: rgba(255,255,255,0.06);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.gauge-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.phishing .gauge-fill { background: linear-gradient(90deg, var(--red), #ff6b35); }
+.legitimate .gauge-fill { background: linear-gradient(90deg, var(--green), #00c9ff); }
+
+/* Feature contributions */
+.contributions {
+  background: rgba(0,200,255,0.02);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.contrib-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text3);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+
+.contrib-item {
+  margin-bottom: 10px;
+}
+
+.contrib-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.contrib-name { font-size: 12px; color: var(--text2); }
+.contrib-pct { font-family: var(--mono); font-size: 11px; color: var(--text3); }
+
+.contrib-bar-track {
+  height: 4px;
+  background: rgba(255,255,255,0.04);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.contrib-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--cyan), #0070ff);
+  border-radius: 2px;
+  transition: width 0.6s ease;
+}
+
+/* Quick Test buttons */
+.quick-tests {
+  margin-bottom: 20px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quick-test-btn {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+  color: var(--text2);
+  transition: all 0.2s;
+}
+
+.quick-test-btn:hover { border-color: var(--text2); color: var(--text); }
+.quick-test-btn.phish { border-color: rgba(255,59,92,0.3); color: var(--red2); }
+.quick-test-btn.phish:hover { background: rgba(255,59,92,0.1); }
+.quick-test-btn.legit { border-color: rgba(0,255,170,0.3); color: var(--green2); }
+.quick-test-btn.legit:hover { background: rgba(0,255,170,0.06); }
+
+/* ==================== DASHBOARD PAGE ==================== */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+.dash-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 24px;
+  backdrop-filter: blur(20px);
+  transition: border-color 0.2s;
+}
+
+.dash-card:hover { border-color: rgba(0,200,255,0.25); }
+
+.dash-card-icon { font-size: 28px; margin-bottom: 12px; }
+.dash-card-val {
+  font-family: var(--display);
+  font-size: 36px;
+  font-weight: 800;
+  color: var(--cyan);
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.dash-card-label { font-size: 13px; color: var(--text2); }
+
+.models-comparison {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+.model-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 24px;
+  backdrop-filter: blur(20px);
+  position: relative;
+  overflow: hidden;
+  transition: all 0.2s;
+}
+
+.model-card.best {
+  border-color: var(--cyan);
+  box-shadow: 0 0 30px rgba(0,200,255,0.1);
+}
+
+.model-card.best::before {
+  content: '★ BEST';
+  position: absolute;
+  top: 12px; right: 12px;
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--cyan);
+  background: rgba(0,200,255,0.1);
+  border: 1px solid var(--border-glow);
+  padding: 2px 8px;
+  border-radius: 4px;
+  letter-spacing: 1px;
+}
+
+.model-name {
+  font-family: var(--display);
+  font-size: 17px;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.model-metric { margin-bottom: 10px; }
+.metric-row { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.metric-key { font-family: var(--mono); font-size: 11px; color: var(--text3); }
+.metric-val { font-family: var(--mono); font-size: 11px; color: var(--cyan); }
+
+.metric-bar { height: 3px; background: rgba(255,255,255,0.04); border-radius: 2px; overflow: hidden; }
+.metric-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), #0070ff); border-radius: 2px; }
+
+/* Top features visualization */
+.features-viz {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 28px;
+  backdrop-filter: blur(20px);
+  margin-bottom: 24px;
+}
+
+.viz-title {
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.feat-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.feat-rank {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text3);
+  width: 20px;
+  text-align: center;
+}
+
+.feat-name { font-size: 13px; color: var(--text2); width: 220px; flex-shrink: 0; }
+
+.feat-track {
+  flex: 1;
+  height: 6px;
+  background: rgba(255,255,255,0.04);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.feat-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--cyan), #0070ff);
+  border-radius: 3px;
+  transition: width 1s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.feat-pct {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text3);
+  width: 45px;
+  text-align: right;
+}
+
+/* Confusion matrix */
+.cm-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  max-width: 280px;
+}
+
+.cm-cell {
+  padding: 20px;
+  border-radius: 10px;
+  text-align: center;
+  border: 1px solid var(--border);
+}
+
+.cm-cell.tp { background: rgba(0,255,170,0.08); border-color: rgba(0,255,170,0.2); }
+.cm-cell.tn { background: rgba(0,255,170,0.08); border-color: rgba(0,255,170,0.2); }
+.cm-cell.fp { background: rgba(255,59,92,0.06); border-color: rgba(255,59,92,0.2); }
+.cm-cell.fn { background: rgba(255,59,92,0.06); border-color: rgba(255,59,92,0.2); }
+
+.cm-val {
+  font-family: var(--display);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.cm-cell.tp .cm-val, .cm-cell.tn .cm-val { color: var(--green); }
+.cm-cell.fp .cm-val, .cm-cell.fn .cm-val { color: var(--red2); }
+.cm-label { font-family: var(--mono); font-size: 10px; color: var(--text3); letter-spacing: 0.5px; }
+
+/* About / Info section */
+.info-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.info-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 28px;
+}
+
+.info-card h3 {
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 16px;
+  color: var(--cyan);
+}
+
+.info-card p, .info-card li {
+  font-size: 14px;
+  color: var(--text2);
+  line-height: 1.7;
+}
+
+.info-card ul { padding-left: 18px; }
+.info-card li { margin-bottom: 6px; }
+
+/* Feature reference table */
+.feat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.feat-table th {
+  text-align: left;
+  padding: 10px 14px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+}
+
+.feat-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+  color: var(--text2);
+  font-size: 13px;
+}
+
+.feat-table tr:hover td { background: rgba(0,200,255,0.03); }
+
+.tag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid;
+  letter-spacing: 0.5px;
+}
+
+.tag-phish { color: var(--red2); border-color: rgba(255,59,92,0.3); background: rgba(255,59,92,0.08); }
+.tag-legit { color: var(--green2); border-color: rgba(0,255,170,0.3); background: rgba(0,255,170,0.06); }
+.tag-mid { color: var(--yellow); border-color: rgba(255,209,102,0.3); background: rgba(255,209,102,0.06); }
+
+/* Page title */
+.page-title {
+  font-family: var(--display);
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  margin-bottom: 8px;
+}
+
+.page-subtitle {
+  font-size: 15px;
+  color: var(--text2);
+  margin-bottom: 32px;
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  main { padding: 24px 20px 60px; }
+  header { padding: 16px 20px; }
+  .dashboard-grid, .models-comparison { grid-template-columns: 1fr 1fr; }
+  .info-grid { grid-template-columns: 1fr; }
+  .feature-grid { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 600px) {
+  .dashboard-grid, .models-comparison { grid-template-columns: 1fr; }
+  .feature-grid { grid-template-columns: 1fr; }
+  .stats-bar { flex-direction: column; }
+  .stat-item { border-right: none; border-bottom: 1px solid var(--border); }
+  .nav-tabs { display: none; }
+}
+
+/* Loading spinner */
+.spinner {
+  width: 20px; height: 20px;
+  border: 2px solid rgba(0,200,255,0.2);
+  border-top-color: var(--cyan);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 8px;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.section-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border), transparent);
+  margin: 40px 0;
+}
+
+</style>
+</head>
+<body>
+
+<div class="scanline"></div>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🛡</div>
+    <div class="logo-text">Phish<span>Guard</span> AI</div>
+  </div>
+
+  <nav class="nav-tabs">
+    <button class="nav-tab active" onclick="switchTab('detector')">Detector</button>
+    <button class="nav-tab" onclick="switchTab('dashboard')">Dashboard</button>
+    <button class="nav-tab" onclick="switchTab('about')">About</button>
+  </nav>
+
+  <div class="header-badge">ML-POWERED v1.0</div>
+</header>
+
+<main>
+
+  <!-- ============ DETECTOR TAB ============ -->
+  <div class="tab-panel active" id="tab-detector">
+    <div class="hero">
+      <div class="hero-eyebrow">// AI-Powered Threat Intelligence</div>
+      <h1>Detect <span class="highlight">Phishing URLs</span><br>Instantly</h1>
+      <p>Analyze 30 security features using our Random Forest model trained on 11,055 URLs with 97.4% accuracy.</p>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat-item">
+        <div class="stat-val">97.4%</div>
+        <div class="stat-label">Accuracy</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-val">99.8%</div>
+        <div class="stat-label">AUC-ROC</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-val">11K+</div>
+        <div class="stat-label">URLs Trained</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-val">30</div>
+        <div class="stat-label">Features</div>
+      </div>
+    </div>
+
+    <div class="predictor-card">
+      <div class="card-header">
+        <div class="card-title">
+          <div class="dot"></div>
+          URL FEATURE ANALYZER
+        </div>
+        <div style="font-family: var(--mono); font-size: 11px; color: var(--text3);">SELECT FEATURE VALUES → PREDICT</div>
+      </div>
+
+      <div class="card-body">
+        <div style="margin-bottom: 14px;">
+          <div style="font-size: 13px; color: var(--text2); margin-bottom: 10px;">Quick test presets:</div>
+          <div class="quick-tests">
+            <button class="quick-test-btn phish" onclick="loadPreset('phishing')">⚠ Load Phishing Sample</button>
+            <button class="quick-test-btn legit" onclick="loadPreset('legitimate')">✓ Load Legitimate Sample</button>
+            <button class="quick-test-btn" onclick="resetAll()">↺ Reset All</button>
+          </div>
+        </div>
+
+        <div id="feature-grid" class="feature-grid"></div>
+
+        <button class="predict-btn" id="predict-btn" onclick="runPrediction()">
+          🔍 Analyze URL Features
+        </button>
+
+        <div class="result-panel" id="result-panel">
+          <div id="result-main" class="result-main">
+            <div class="result-top">
+              <div>
+                <div id="result-verdict" class="result-verdict">—</div>
+                <div id="result-confidence" class="result-confidence">—</div>
+              </div>
+              <div id="result-icon" class="result-icon">—</div>
+            </div>
+            <div class="gauge-container">
+              <div class="gauge-label">
+                <span style="color: var(--green2)">Legitimate</span>
+                <span style="color: var(--red2)">Phishing</span>
+              </div>
+              <div class="gauge-track">
+                <div class="gauge-fill" id="gauge-fill" style="width: 50%"></div>
+              </div>
+              <div style="display:flex; justify-content:space-between; margin-top:6px;">
+                <span style="font-family:var(--mono);font-size:11px;" id="legit-pct">—</span>
+                <span style="font-family:var(--mono);font-size:11px;" id="phish-pct">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="contributions">
+            <div class="contrib-title">// Feature Importance Breakdown</div>
+            <div id="contributions-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ DASHBOARD TAB ============ -->
+  <div class="tab-panel" id="tab-dashboard">
+    <div class="page-title">Model Dashboard</div>
+    <div class="page-subtitle">Training results, model comparison, and feature analysis</div>
+
+    <div class="dashboard-grid">
+      <div class="dash-card">
+        <div class="dash-card-icon">📊</div>
+        <div class="dash-card-val" id="d-total">11,055</div>
+        <div class="dash-card-label">Total Dataset Size</div>
+      </div>
+      <div class="dash-card">
+        <div class="dash-card-icon">🎯</div>
+        <div class="dash-card-val" id="d-train">8,844</div>
+        <div class="dash-card-label">Training Samples (80%)</div>
+      </div>
+      <div class="dash-card">
+        <div class="dash-card-icon">🧪</div>
+        <div class="dash-card-val" id="d-test">2,211</div>
+        <div class="dash-card-label">Test Samples (20%)</div>
+      </div>
+    </div>
+
+    <div style="font-family: var(--display); font-size: 20px; font-weight: 700; margin-bottom: 16px;">Model Comparison</div>
+    <div class="models-comparison" id="models-comparison"></div>
+
+    <div class="features-viz">
+      <div class="viz-title">📈 Top Feature Importances</div>
+      <div id="feature-importance-bars"></div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+      <div class="dash-card">
+        <div style="font-family: var(--display); font-size: 18px; font-weight: 700; margin-bottom: 20px;">Confusion Matrix <span style="font-size:13px; color: var(--text3); font-family: var(--mono);">(Random Forest)</span></div>
+        <div style="display: flex; gap: 20px; align-items: center;">
+          <div class="cm-grid" id="cm-grid"></div>
+          <div style="font-size:12px; color: var(--text3);">
+            <div style="margin-bottom:8px;"><span style="color:var(--green2);">■</span> Correct predictions</div>
+            <div><span style="color:var(--red2);">■</span> Incorrect predictions</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dash-card">
+        <div style="font-family: var(--display); font-size: 18px; font-weight: 700; margin-bottom: 20px;">Class Distribution</div>
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+              <span style="font-size:13px; color: var(--red2);">⚠ Phishing URLs</span>
+              <span style="font-family:var(--mono); font-size:12px; color: var(--text3);">6,157 (55.7%)</span>
+            </div>
+            <div class="gauge-track"><div class="gauge-fill phishing" style="width: 55.7%"></div></div>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+              <span style="font-size:13px; color: var(--green2);">✓ Legitimate URLs</span>
+              <span style="font-family:var(--mono); font-size:12px; color: var(--text3);">4,898 (44.3%)</span>
+            </div>
+            <div class="gauge-track"><div class="gauge-fill legitimate" style="width: 44.3%"></div></div>
+          </div>
+        </div>
+        <div style="margin-top:20px; padding:14px; background: rgba(0,200,255,0.04); border: 1px solid var(--border); border-radius: 8px;">
+          <div style="font-family:var(--mono); font-size:11px; color: var(--text3); margin-bottom:4px;">SPLIT METHOD</div>
+          <div style="font-size:13px; color: var(--text2);">Stratified 80/20 split with random_state=42 ensuring balanced class distribution across train/test sets.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ ABOUT TAB ============ -->
+  <div class="tab-panel" id="tab-about">
+    <div class="page-title">About PhishGuard AI</div>
+    <div class="page-subtitle">Technical documentation and feature reference</div>
+
+    <div class="info-grid">
+      <div class="info-card">
+        <h3>🤖 ML Architecture</h3>
+        <p>PhishGuard AI uses a <strong style="color:var(--text)">Random Forest Classifier</strong> with 200 decision trees, trained on 30 URL features extracted from 11,055 real-world URLs. Three algorithms were benchmarked:</p>
+        <ul style="margin-top:12px;">
+          <li><strong style="color:var(--cyan)">Random Forest</strong> — 97.4% accuracy (chosen model)</li>
+          <li><strong style="color:var(--text)">Gradient Boosting</strong> — 95.7% accuracy</li>
+          <li><strong style="color:var(--text)">Logistic Regression</strong> — 92.9% accuracy</li>
+        </ul>
+        <p style="margin-top:12px;">Data is split 80/20 (train/test) with stratified sampling to preserve class balance.</p>
+      </div>
+
+      <div class="info-card">
+        <h3>🧬 Feature Engineering</h3>
+        <p>Each URL is characterized by 30 binary/ternary features covering four threat categories:</p>
+        <ul style="margin-top:12px;">
+          <li><strong style="color:var(--red2)">Address Bar Features</strong> — IP usage, URL length, @ symbols, redirects</li>
+          <li><strong style="color:var(--yellow)">Domain Features</strong> — SSL state, domain age, DNS records, sub-domains</li>
+          <li><strong style="color:var(--cyan)">HTML/JS Features</strong> — iFrames, popups, mouseover tricks, right-click disable</li>
+          <li><strong style="color:var(--green2)">External Services</strong> — Google index, web traffic, page rank</li>
+        </ul>
+      </div>
+
+      <div class="info-card" style="grid-column: 1 / -1;">
+        <h3>📋 Feature Value Reference</h3>
+        <p style="margin-bottom:16px;">Each feature takes one of these values: <span class="tag tag-phish">-1 Phishing</span> <span class="tag tag-mid" style="margin:0 6px;">0 Suspicious</span> <span class="tag tag-legit">1 Legitimate</span></p>
+        <div style="overflow-x: auto;">
+          <table class="feat-table">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>-1 (Phishing)</th>
+                <th>0 (Suspicious)</th>
+                <th>1 (Legitimate)</th>
+              </tr>
+            </thead>
+            <tbody id="feature-reference-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ================== DATA ==================
+const FEATURES = [
+  { key: 'IP_Address', label: 'IP Address in URL', opts: [{v:-1,l:'-1 Yes (Suspicious)',cls:'phish'},{v:1,l:'+1 No (Safe)',cls:'legit'}] },
+  { key: 'URLURL_Length', label: 'URL Length', opts: [{v:1,l:'+1 Short',cls:'legit'},{v:0,l:'0 Medium',cls:'mid'},{v:-1,l:'-1 Long',cls:'phish'}] },
+  { key: 'Shortining_Service', label: 'URL Shortening Service', opts: [{v:-1,l:'-1 Used',cls:'phish'},{v:1,l:'+1 Not Used',cls:'legit'}] },
+  { key: 'having_At_Symbol', label: '@ Symbol in URL', opts: [{v:-1,l:'-1 Present',cls:'phish'},{v:1,l:'+1 Absent',cls:'legit'}] },
+  { key: 'double_slash_redirecting', label: 'Double Slash Redirect', opts: [{v:-1,l:'-1 Present',cls:'phish'},{v:1,l:'+1 Absent',cls:'legit'}] },
+  { key: 'Prefix_Suffix', label: 'Prefix/Suffix in Domain', opts: [{v:-1,l:'-1 Present',cls:'phish'},{v:1,l:'+1 Absent',cls:'legit'}] },
+  { key: 'having_Sub_Domain', label: 'Sub Domains', opts: [{v:-1,l:'-1 Many',cls:'phish'},{v:0,l:'0 One',cls:'mid'},{v:1,l:'+1 None',cls:'legit'}] },
+  { key: 'SSLfinal_State', label: 'SSL Certificate', opts: [{v:-1,l:'-1 No HTTPS',cls:'phish'},{v:0,l:'0 Untrusted',cls:'mid'},{v:1,l:'+1 Trusted',cls:'legit'}] },
+  { key: 'Domain_registeration_length', label: 'Domain Registration', opts: [{v:-1,l:'-1 Short (<1yr)',cls:'phish'},{v:1,l:'+1 Long (>1yr)',cls:'legit'}] },
+  { key: 'Favicon', label: 'Favicon Source', opts: [{v:-1,l:'-1 External',cls:'phish'},{v:1,l:'+1 Internal',cls:'legit'}] },
+  { key: 'port', label: 'Port Used', opts: [{v:-1,l:'-1 Non-standard',cls:'phish'},{v:1,l:'+1 Standard',cls:'legit'}] },
+  { key: 'HTTPS_token', label: 'HTTPS in Domain Name', opts: [{v:-1,l:'-1 Present',cls:'phish'},{v:1,l:'+1 Absent',cls:'legit'}] },
+  { key: 'Request_URL', label: 'External Request URL', opts: [{v:-1,l:'-1 High % external',cls:'phish'},{v:0,l:'0 Mid %',cls:'mid'},{v:1,l:'+1 Low % external',cls:'legit'}] },
+  { key: 'URL_of_Anchor', label: 'URL in Anchor Tags', opts: [{v:-1,l:'-1 Many external',cls:'phish'},{v:0,l:'0 Mixed',cls:'mid'},{v:1,l:'+1 Internal',cls:'legit'}] },
+  { key: 'Links_in_tags', label: 'Links in Meta/Script Tags', opts: [{v:-1,l:'-1 High % external',cls:'phish'},{v:0,l:'0 Mid %',cls:'mid'},{v:1,l:'+1 Low %',cls:'legit'}] },
+  { key: 'SFH', label: 'Server Form Handler', opts: [{v:-1,l:'-1 About:blank',cls:'phish'},{v:0,l:'0 External',cls:'mid'},{v:1,l:'+1 Internal',cls:'legit'}] },
+  { key: 'Submitting_to_email', label: 'Submitting Info to Email', opts: [{v:-1,l:'-1 Yes',cls:'phish'},{v:1,l:'+1 No',cls:'legit'}] },
+  { key: 'Abnormal_URL', label: 'Abnormal URL', opts: [{v:-1,l:'-1 Abnormal',cls:'phish'},{v:1,l:'+1 Normal',cls:'legit'}] },
+  { key: 'Redirect', label: 'Number of Redirects', opts: [{v:0,l:'0 ≤1',cls:'legit'},{v:1,l:'1 >1',cls:'phish'}] },
+  { key: 'on_mouseover', label: 'onMouseOver Changes', opts: [{v:-1,l:'-1 Yes',cls:'phish'},{v:1,l:'+1 No',cls:'legit'}] },
+  { key: 'RightClick', label: 'Right Click Disabled', opts: [{v:-1,l:'-1 Disabled',cls:'phish'},{v:1,l:'+1 Enabled',cls:'legit'}] },
+  { key: 'popUpWidnow', label: 'Popup Window with Form', opts: [{v:-1,l:'-1 Present',cls:'phish'},{v:1,l:'+1 Absent',cls:'legit'}] },
+  { key: 'Iframe', label: 'iFrame Redirection', opts: [{v:-1,l:'-1 Present',cls:'phish'},{v:1,l:'+1 Absent',cls:'legit'}] },
+  { key: 'age_of_domain', label: 'Domain Age', opts: [{v:-1,l:'-1 <6 months',cls:'phish'},{v:1,l:'+1 >6 months',cls:'legit'}] },
+  { key: 'DNSRecord', label: 'DNS Record', opts: [{v:-1,l:'-1 No Record',cls:'phish'},{v:1,l:'+1 Has Record',cls:'legit'}] },
+  { key: 'web_traffic', label: 'Web Traffic Rank', opts: [{v:-1,l:'-1 Unknown',cls:'phish'},{v:0,l:'0 Low',cls:'mid'},{v:1,l:'+1 High',cls:'legit'}] },
+  { key: 'Page_Rank', label: 'Page Rank', opts: [{v:-1,l:'-1 Low',cls:'phish'},{v:1,l:'+1 High',cls:'legit'}] },
+  { key: 'Google_Index', label: 'Google Index', opts: [{v:-1,l:'-1 Not indexed',cls:'phish'},{v:1,l:'+1 Indexed',cls:'legit'}] },
+  { key: 'Links_pointing_to_page', label: 'Inbound Links', opts: [{v:-1,l:'-1 None',cls:'phish'},{v:0,l:'0 Few',cls:'mid'},{v:1,l:'+1 Many',cls:'legit'}] },
+  { key: 'Statistical_report', label: 'Statistical Report Flag', opts: [{v:-1,l:'-1 Flagged',cls:'phish'},{v:1,l:'+1 Clean',cls:'legit'}] },
+];
+
+const PRESETS = {
+  phishing: { IP_Address:-1,URLURL_Length:-1,Shortining_Service:-1,having_At_Symbol:-1,double_slash_redirecting:-1,Prefix_Suffix:-1,having_Sub_Domain:-1,SSLfinal_State:-1,Domain_registeration_length:-1,Favicon:-1,port:-1,HTTPS_token:-1,Request_URL:-1,URL_of_Anchor:-1,Links_in_tags:-1,SFH:-1,Submitting_to_email:-1,Abnormal_URL:-1,Redirect:1,on_mouseover:-1,RightClick:-1,popUpWidnow:-1,Iframe:-1,age_of_domain:-1,DNSRecord:-1,web_traffic:-1,Page_Rank:-1,Google_Index:-1,Links_pointing_to_page:-1,Statistical_report:-1 },
+  legitimate: { IP_Address:1,URLURL_Length:1,Shortining_Service:1,having_At_Symbol:1,double_slash_redirecting:1,Prefix_Suffix:1,having_Sub_Domain:1,SSLfinal_State:1,Domain_registeration_length:1,Favicon:1,port:1,HTTPS_token:1,Request_URL:1,URL_of_Anchor:1,Links_in_tags:1,SFH:1,Submitting_to_email:1,Abnormal_URL:1,Redirect:0,on_mouseover:1,RightClick:1,popUpWidnow:1,Iframe:1,age_of_domain:1,DNSRecord:1,web_traffic:1,Page_Rank:1,Google_Index:1,Links_pointing_to_page:1,Statistical_report:1 }
+};
+
+let selectedValues = {};
+
+// ================== RENDER FEATURES ==================
+function renderFeatures() {
+  const grid = document.getElementById('feature-grid');
+  grid.innerHTML = '';
+  FEATURES.forEach(f => {
+    const item = document.createElement('div');
+    item.className = 'feature-item';
+    item.innerHTML = `
+      <div class="feature-label">${f.label}</div>
+      <div class="feature-options" id="opts-${f.key}">
+        ${f.opts.map(o => `
+          <button class="opt-btn" data-key="${f.key}" data-val="${o.v}" data-cls="${o.cls}" onclick="selectOpt('${f.key}', ${o.v}, '${o.cls}', this)">
+            ${o.l}
+          </button>
+        `).join('')}
+      </div>
+    `;
+    grid.appendChild(item);
+  });
+}
+
+function selectOpt(key, val, cls, btn) {
+  selectedValues[key] = val;
+  const container = document.getElementById(`opts-${key}`);
+  container.querySelectorAll('.opt-btn').forEach(b => {
+    b.className = 'opt-btn';
+  });
+  const clsMap = { phish: 'selected-phish', legit: 'selected-legit', mid: 'selected-mid' };
+  btn.classList.add(clsMap[cls] || 'selected-legit');
+}
+
+function loadPreset(type) {
+  const preset = PRESETS[type];
+  selectedValues = { ...preset };
+  FEATURES.forEach(f => {
+    const val = preset[f.key];
+    const container = document.getElementById(`opts-${f.key}`);
+    if (!container) return;
+    container.querySelectorAll('.opt-btn').forEach(b => {
+      b.className = 'opt-btn';
+      if (parseInt(b.dataset.val) === val) {
+        const cls = b.dataset.cls;
+        const clsMap = { phish: 'selected-phish', legit: 'selected-legit', mid: 'selected-mid' };
+        b.classList.add(clsMap[cls] || 'selected-legit');
+      }
+    });
+  });
+}
+
+function resetAll() {
+  selectedValues = {};
+  document.querySelectorAll('.opt-btn').forEach(b => b.className = 'opt-btn');
+  document.getElementById('result-panel').classList.remove('visible');
+}
+
+// ================== PREDICT ==================
+async function runPrediction() {
+  const btn = document.getElementById('predict-btn');
+  btn.innerHTML = '<span class="spinner"></span> Analyzing...';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch('/api/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ features: selectedValues })
+    });
+    const data = await res.json();
+    showResult(data);
+  } catch(e) {
+    alert('Prediction failed. Make sure the Flask server is running.');
+  }
+
+  btn.innerHTML = '🔍 Analyze URL Features';
+  btn.disabled = false;
+}
+
+function showResult(data) {
+  const panel = document.getElementById('result-panel');
+  const main = document.getElementById('result-main');
+  const verdict = document.getElementById('result-verdict');
+  const conf = document.getElementById('result-confidence');
+  const icon = document.getElementById('result-icon');
+  const gauge = document.getElementById('gauge-fill');
+  const legitPct = document.getElementById('legit-pct');
+  const phishPct = document.getElementById('phish-pct');
+
+  const isPhish = data.prediction === 1;
+  main.className = `result-main ${isPhish ? 'phishing' : 'legitimate'}`;
+  verdict.textContent = data.label;
+  conf.textContent = `${data.confidence}% confidence`;
+  icon.textContent = isPhish ? '☠️' : '✅';
+  gauge.style.width = `${data.phishing_prob}%`;
+  legitPct.textContent = `${data.legitimate_prob}% legitimate`;
+  phishPct.textContent = `${data.phishing_prob}% phishing`;
+  phishPct.style.color = isPhish ? 'var(--red2)' : 'var(--text3)';
+  legitPct.style.color = !isPhish ? 'var(--green2)' : 'var(--text3)';
+
+  // Contributions
+  const contribList = document.getElementById('contributions-list');
+  contribList.innerHTML = data.top_contributors.map(c => `
+    <div class="contrib-item">
+      <div class="contrib-row">
+        <span class="contrib-name">${c.feature}</span>
+        <span class="contrib-pct">${c.importance}%</span>
+      </div>
+      <div class="contrib-bar-track">
+        <div class="contrib-bar-fill" style="width: ${Math.min(c.importance * 3, 100)}%"></div>
+      </div>
+    </div>
+  `).join('');
+
+  panel.classList.add('visible');
+  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// ================== DASHBOARD ==================
+let metadata = null;
+
+async function loadDashboard() {
+  if (metadata) return;
+  try {
+    const res = await fetch('/api/metadata');
+    metadata = await res.json();
+    renderDashboard(metadata);
+  } catch(e) {
+    // inline metadata from server
+    metadata = {{ metadata | tojson }};
+    renderDashboard(metadata);
+  }
+}
+
+function renderDashboard(meta) {
+  document.getElementById('d-total').textContent = meta.total_size.toLocaleString();
+  document.getElementById('d-train').textContent = meta.train_size.toLocaleString();
+  document.getElementById('d-test').textContent = meta.test_size.toLocaleString();
+
+  // Models
+  const modComp = document.getElementById('models-comparison');
+  const modOrder = ['Random Forest', 'Gradient Boosting', 'Logistic Regression'];
+  modComp.innerHTML = modOrder.map((name, i) => {
+    const r = meta.model_results[name];
+    const isBest = i === 0;
+    return `
+      <div class="model-card ${isBest ? 'best' : ''}">
+        <div class="model-name">${name}</div>
+        ${[['Accuracy', r.accuracy], ['Precision', r.precision], ['Recall', r.recall], ['F1 Score', r.f1], ['ROC-AUC', r.roc_auc]].map(([k,v]) => `
+          <div class="model-metric">
+            <div class="metric-row">
+              <span class="metric-key">${k}</span>
+              <span class="metric-val">${v}%</span>
+            </div>
+            <div class="metric-bar"><div class="metric-fill" style="width:${v}%"></div></div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }).join('');
+
+  // Feature importance
+  const bars = document.getElementById('feature-importance-bars');
+  const feats = Object.entries(meta.top_features).sort((a,b) => b[1]-a[1]);
+  const maxV = feats[0][1];
+  bars.innerHTML = feats.map(([k,v], i) => `
+    <div class="feat-row">
+      <div class="feat-rank">${i+1}</div>
+      <div class="feat-name">${k.replace(/_/g,' ')}</div>
+      <div class="feat-track"><div class="feat-fill" style="width:${(v/maxV*100).toFixed(1)}%"></div></div>
+      <div class="feat-pct">${v}%</div>
+    </div>
+  `).join('');
+
+  // Confusion matrix - RF
+  const cm = meta.model_results['Random Forest'].confusion_matrix;
+  // cm = [[TN, FP],[FN, TP]]
+  document.getElementById('cm-grid').innerHTML = `
+    <div class="cm-cell tn"><div class="cm-val">${cm[0][0]}</div><div class="cm-label">TRUE NEG</div></div>
+    <div class="cm-cell fp"><div class="cm-val">${cm[0][1]}</div><div class="cm-label">FALSE POS</div></div>
+    <div class="cm-cell fn"><div class="cm-val">${cm[1][0]}</div><div class="cm-label">FALSE NEG</div></div>
+    <div class="cm-cell tp"><div class="cm-val">${cm[1][1]}</div><div class="cm-label">TRUE POS</div></div>
+  `;
+}
+
+// ================== ABOUT ==================
+function renderAbout() {
+  const tbody = document.getElementById('feature-reference-table');
+  const featureRef = [
+    ['IP Address in URL', 'IP instead of domain', '—', 'Domain name used'],
+    ['URL Length', 'Long (>75 chars)', 'Medium (54-75)', 'Short (<54 chars)'],
+    ['URL Shortening', 'Shortened URL used', '—', 'No shortening'],
+    ['@ Symbol', 'Present in URL', '—', 'Absent'],
+    ['SSL State', 'HTTP / self-signed', 'Untrusted CA', 'Valid HTTPS cert'],
+    ['Domain Age', 'Less than 6 months', '—', 'More than 6 months'],
+    ['DNS Record', 'No DNS record', '—', 'DNS record exists'],
+    ['Web Traffic', 'Not in Alexa top', 'Low rank', 'High traffic rank'],
+    ['Google Index', 'Not indexed', '—', 'Indexed by Google'],
+    ['Favicon', 'Loaded from external', '—', 'Loaded from same domain'],
+    ['iFrame', 'iFrame present', '—', 'No iFrame'],
+    ['Right Click', 'Disabled', '—', 'Enabled'],
+    ['Popups', 'Popup with form fields', '—', 'No suspicious popup'],
+  ];
+  tbody.innerHTML = featureRef.map(([feat, neg, mid, pos]) => `
+    <tr>
+      <td>${feat}</td>
+      <td><span class="tag tag-phish">-1</span> ${neg}</td>
+      <td>${mid !== '—' ? `<span class="tag tag-mid">0</span> ${mid}` : '<span style="color:var(--text3)">—</span>'}</td>
+      <td><span class="tag tag-legit">+1</span> ${pos}</td>
+    </tr>
+  `).join('');
+}
+
+// ================== TABS ==================
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(`tab-${name}`).classList.add('active');
+  document.querySelectorAll('.nav-tab').forEach(t => {
+    if (t.textContent.toLowerCase() === name) t.classList.add('active');
+  });
+  if (name === 'dashboard') loadDashboard();
+}
+
+// ================== INIT ==================
+renderFeatures();
+renderAbout();
+// Pre-load dashboard metadata from server
+metadata = {{ metadata | tojson }};
+renderDashboard(metadata);
+</script>
+</body>
+</html>
